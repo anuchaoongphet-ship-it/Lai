@@ -1,0 +1,91 @@
+using UnityEngine;
+
+public class LockOnSystem : MonoBehaviour
+{
+    [Header("References")]
+    public Transform playerCamera;       // กล้องหลักของเกม
+    private LockableTarget currentTarget; // เป้าหมายปัจจุบัน
+
+    [Header("Settings")]
+    public float lockRange = 15f;        // ระยะสูงสุดในการล็อค
+    public LayerMask targetLayer;        // เลเยอร์ของเป้าหมาย
+    private bool isHeadLocked = false;   // สถานะ: True = ล็อคหัว, False = ล็อคตัว
+
+    void Update()
+    {
+        // ตัวอย่างปุ่มกด: กดปุ่ม 'Q' เพื่อค้นหา/ล็อคเป้าหมาย
+        if (Input.GetKeyDown(KeyCode.Q))
+        {
+            if (currentTarget == null)
+            {
+                FindNearestTarget();
+            }
+            else
+            {
+                ClearLock();
+            }
+        }
+
+        // ตัวอย่างปุ่มกด: กดปุ่ม 'F' เพื่อสลับระหว่างล็อคหัว และล็อคตัว
+        if (currentTarget != null && Input.GetKeyDown(KeyCode.F))
+        {
+            isHeadLocked = !isHeadLocked;
+            Debug.Log(isHeadLocked ? "เปลี่ยนเป็น: ล็อคหัว" : "เปลี่ยนเป็น: ล็อคตัว");
+        }
+
+        // อัปเดตมุมมองกล้องให้หันไปที่เป้าหมายตลอดเวลาที่มีการล็อค
+        if (currentTarget != null)
+        {
+            ApplyLockOn();
+        }
+    }
+
+    // ฟังก์ชันคำนวณการหันกล้องไปที่จุดล็อค
+    void ApplyLockOn()
+    {
+        // เลือกตำแหน่งเป้าหมายตามสถานะ (หัว หรือ ตัว)
+        Vector3 targetPosition = isHeadLocked ? currentTarget.headPoint.position : currentTarget.bodyPoint.position;
+
+        // ให้กล้องหรือตัวละครหันหน้าไปหาเป้าหมาย
+        Vector3 direction = (targetPosition - playerCamera.position).normalized;
+        Quaternion lookRotation = Quaternion.LookRotation(direction);
+        
+        playerCamera.rotation = Quaternion.Slerp(playerCamera.rotation, lookRotation, Time.deltaTime * 10f);
+    }
+
+    // ค้นหาเป้าหมายที่อยู่ใกล้ที่สุดในระยะ
+    void FindNearestTarget()
+    {
+        Collider[] colliders = Physics.OverlapSphere(transform.position, lockRange, targetLayer);
+        float shortestDistance = Mathf.Infinity;
+        LockableTarget nearestTarget = null;
+
+        foreach (Collider col in colliders)
+        {
+            LockableTarget target = col.GetComponent<LockableTarget>();
+            if (target != null)
+            {
+                float distanceToTarget = Vector3.Distance(transform.position, target.transform.position);
+                if (distanceToTarget < shortestDistance)
+                {
+                    shortestDistance = distanceToTarget;
+                    nearestTarget = target;
+                }
+            }
+        }
+
+        if (nearestTarget != null)
+        {
+            currentTarget = nearestTarget;
+            isHeadLocked = false; // เริ่มต้นด้วยการล็อคตัวเป็นค่า Defalut
+            Debug.Log("ล็อคเป้าหมายสำเร็จ: " + currentTarget.name);
+        }
+    }
+
+    // ยกเลิกการล็อค
+    void ClearLock()
+    {
+        Debug.Log("ยกเลิกการล็อคเป้าหมาย");
+        currentTarget = null;
+    }
+}
